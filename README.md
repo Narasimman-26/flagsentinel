@@ -1,0 +1,111 @@
+# FlagSentinel
+
+**Guarded Canary Rollouts, Outage Immunity, and Sub-Second Real-Time Push Invalidation for Self-Hosted Open-Source Flagsmith.**
+
+Flagsmith Open Source lets teams toggle flags and split multivariate traffic, while real-time SSE flag updates require Flagsmith Enterprise (plus a separate SSE service and Redis) and automated metric-driven rollback is left to custom scripts. **FlagSentinel** sits beside self-hosted Flagsmith OSS to add:
+
+1. **Statistical Guarded Rollouts (`10% -> 25% -> 50% -> 100%`):** Automatically promotes healthy stages using current-stage sample isolation (`stage_started_at`).
+2. **1-Tick Fast-Fail & 2-Tick Z-Test Protection:** Halts catastrophic crashes immediately (`canary >= 8`, `>= 40%` error, `>= 25%` excess lift) while requiring 2 consecutive ticks for statistical Z-test regressions so random single-request noise never causes false rollbacks.
+3. **"Flag Not Guilty" Global Outage Immunity:** Compares Canary against Control error rates. When shared infrastructure fails and both cohorts spike equally, FlagSentinel suppresses rollback instead of blaming an innocent feature flag.
+4. **Sub-Second SSE Push Invalidation on OSS Flagsmith:** FlagSentinel hosts its own lightweight `/api/v1/stream` SSE endpoint and `@flagsentinel/sdk` calls `@flagsmith/nodejs`'s `updateEnvironment()` immediately on rollback or manual Flagsmith edits — delivering `<200ms` cache recovery without Enterprise or Redis.
+
+---
+
+## Architecture
+
+```text
+CartFlow Demo (/api/demo/checkout) + @flagsmith/nodejs + @flagsentinel/sdk
+        │                                       ▲
+        │ async telemetry (200ms timeout)       │ SSE /api/v1/stream (<200ms refresh)
+        ▼                                       │
+FlagSentinel Server (:4000, Fastify + node:sqlite WAL)
+        │                                       ▲
+        │ Management API PATCH (0%..100%)       │ Webhook (host.docker.internal:4000)
+        ▼                                       │
+Self-Hosted Flagsmith OSS (:8000, Docker Compose + Postgres)
+```
+
+---
+
+## Quickstart (5-Step Setup)
+
+### Prerequisites
+- **Docker** (Docker Desktop on Windows/Mac, or Docker Engine on Linux/WSL)
+- **Node.js `>= 22`** (tested on `v24.19.0` with built-in `node:sqlite`)
+- **pnpm** (tested on `12.18.0`)
+
+### Step 1: Start Self-Hosted Flagsmith OSS (Docker)
+```bash
+docker compose up -d
+```
+Wait ~20–30 seconds for Postgres migrations to complete, then open **http://localhost:8000**.
+
+### Step 2: Create Flagsmith Project & Multivariate Flag (2 mins in Flagsmith UI)
+1. Register your local Flagsmith account on **http://localhost:8000** and create an Organisation + Project (e.g. `CartFlow`).
+2. Inside the `Production` environment, create a **Multivariate** feature flag named `smart_discount_v2`:
+   - Default (Control) value: `control` (enabled)
+   - Multivariate option: string value `canary`, default allocation `0%`
+3. Grab three values from Flagsmith UI:
+   - **Project ID** (from URL `/project/<id>/...`)
+   - **Environment Key** (client environment key from Environment Settings)
+   - **Server-Side SDK Key** (`ser.*` from Environment -> SDK Keys -> Server-Side)
+   - **Organisation Master API Key** (from Organisation Settings -> API Keys)
+
+### Step 3: Configure `.env`
+```bash
+cp .env.example .env
+```
+Fill `FLAGSMITH_ADMIN_TOKEN`, `FLAGSMITH_SERVER_SDK_KEY`, `FLAGSMITH_PROJECT_ID`, and `FLAGSMITH_ENV_KEY` in `.env`.
+
+### Step 4: Connect Flagsmith Webhook (Optional Audit Pins + Instant Manual-Edit Push)
+In Flagsmith UI -> Organisation Settings -> Webhooks (or Environment Webhooks), add:
+- URL: `http://host.docker.internal:4000/api/v1/webhooks/flagsmith`
+- Secret: match `FLAGSMITH_WEBHOOK_SECRET` in `.env`
+
+### Step 5: Install & Run FlagSentinel
+```bash
+pnpm install
+pnpm build
+pnpm --filter @flagsentinel/server start
+```
+Open **http://localhost:4000** (or run `pnpm dev` and open `http://localhost:5173` during development):
+1. Click **Start Traffic** (20 RPS default, 250 persistent shopper IDs).
+2. Click **Start Guarded Rollout (10% to 100%)**.
+3. Toggle **Inject Canary Bug** -> watch Canary errors spike -> FlagSentinel auto-reverts Flagsmith to `0%` and refreshes `@flagsmith/nodejs` via SSE!
+4. Click **Clear Cooldown**, toggle **Simulate Global DB Outage**, and start a rollout -> watch FlagSentinel suppress rollback with **"Shared Infrastructure Outage — Flag Not Guilty"**.
+
+---
+
+## Using `@flagsentinel/sdk` in Your Own Node Service
+
+```ts
+import { Flagsmith } from '@flagsmith/nodejs';
+import { FlagSentinelClient } from '@flagsentinel/sdk';
+
+const flagsmith = new Flagsmith({
+  environmentKey: process.env.FLAGSMITH_SERVER_SDK_KEY!,
+  apiUrl: process.env.FLAGSMITH_API_URL!,
+  enableLocalEvaluation: true,
+});
+
+const sentinel = new FlagSentinelClient({
+  sentinelUrl: 'http://localhost:4000',
+  envKey: process.env.FLAGSMITH_ENV_KEY!,
+});
+sentinel.startRealtimeInvalidation(flagsmith);
+
+// Inside your route handler:
+const flags = await flagsmith.getIdentityFlags(userId);
+const decision = sentinel.evaluateAndTrack(flags, 'smart_discount_v2', userId);
+// ... run business logic ...
+decision.recordOutcome(statusCode, latencyMs);
+```
+
+---
+
+## Verification Commands
+```bash
+pnpm test       # Vitest unit, statistical, HMAC, guard-loop & SDK resilience suites
+pnpm typecheck  # Strict TypeScript check across SDK, server, and web
+pnpm build      # Production build (SDK + server + Vite Tailwind CSS bundle)
+```

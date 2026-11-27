@@ -1,0 +1,20 @@
+{
+  "name": "flagsentinel",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @flagsentinel/server --filter @flagsentinel/web dev",
+    "dev:server": "pnpm --filter @flagsentinel/server dev",
+    "dev:web": "pnpm --filter @flagsentinel/web dev",
+    "build": "pnpm -r build",
+    "test": "vitest run",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^3.0.4"
+  }
+}

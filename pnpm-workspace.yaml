@@ -1,0 +1,9 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+
+dangerouslyAllowAllBuilds: true
+
+onlyBuiltDependencies:
+  - esbuild
+  - "@tailwindcss/oxide"
