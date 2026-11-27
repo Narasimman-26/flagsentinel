@@ -20,7 +20,7 @@ CartFlow Demo (/api/demo/checkout) + @flagsmith/nodejs + @flagsentinel/sdk
         ▼                                       │
 FlagSentinel Server (:4000, Fastify + node:sqlite WAL)
         │                                       ▲
-        │ Management API PATCH (0%..100%)       │ Webhook (host.docker.internal:4000)
+        │ Management API PUT + Feature Health   │ Webhook (host.docker.internal:4000)
         ▼                                       │
 Self-Hosted Flagsmith OSS (:8000, Docker Compose + Postgres)
 ```
@@ -57,10 +57,17 @@ cp .env.example .env
 ```
 Fill `FLAGSMITH_ADMIN_TOKEN`, `FLAGSMITH_SERVER_SDK_KEY`, `FLAGSMITH_PROJECT_ID`, and `FLAGSMITH_ENV_KEY` in `.env`.
 
-### Step 4: Connect Flagsmith Webhook (Optional Audit Pins + Instant Manual-Edit Push)
+### Step 4: Connect Flagsmith Webhook & Feature Health (Optional)
 In Flagsmith UI -> Organisation Settings -> Webhooks (or Environment Webhooks), add:
 - URL: `http://host.docker.internal:4000/api/v1/webhooks/flagsmith`
 - Secret: match `FLAGSMITH_WEBHOOK_SECRET` in `.env`
+
+In Flagsmith UI -> Project Settings -> Feature Health -> create a **Webhook** provider and copy its generated `webhook_url` into `FLAGSMITH_FEATURE_HEALTH_WEBHOOK_URL` in `.env`. FlagSentinel automatically posts `UNHEALTHY` on auto-rollback and `HEALTHY` on 100% promotion.
+
+You can verify your Flagsmith connection anytime before starting the server:
+```bash
+node scripts/verify-flagsmith.mjs
+```
 
 ### Step 5: Install & Run FlagSentinel
 ```bash

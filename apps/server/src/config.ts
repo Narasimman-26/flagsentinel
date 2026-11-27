@@ -22,6 +22,7 @@ const envSchema = z.object({
   FLAGSMITH_FEATURE_NAME: z.string().default('smart_discount_v2'),
   FLAGSMITH_WEBHOOK_SECRET: z.string().default(''),
   FLAGSMITH_ACTOR_EMAIL: z.string().default(''),
+  FLAGSMITH_FEATURE_HEALTH_WEBHOOK_URL: z.string().default(''),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

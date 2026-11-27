@@ -3,12 +3,11 @@
  * Run after starting Self-Hosted Flagsmith (:8000) and filling .env:
  *   node scripts/verify-flagsmith.mjs
  */
-import { config as loadDotenv } from 'dotenv';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const envPath = resolve(process.cwd(), '.env');
-if (existsSync(envPath)) loadDotenv({ path: envPath });
+if (existsSync(envPath)) process.loadEnvFile(envPath);
 
 const apiUrl = (process.env.FLAGSMITH_API_URL || 'http://localhost:8000/api/v1/').replace(/\/?$/, '/');
 const token = process.env.FLAGSMITH_ADMIN_TOKEN || '';

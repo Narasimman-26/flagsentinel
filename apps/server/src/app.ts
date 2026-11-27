@@ -76,6 +76,7 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
     repo,
     flagsmith: flagsmithClient,
     envName: config.FLAGSMITH_ENV_NAME,
+    featureHealthWebhookUrl: config.FLAGSMITH_FEATURE_HEALTH_WEBHOOK_URL,
     listeners: {
       onInvalidate: (featureName, reason) => {
         broadcastSse('flag:invalidated', { featureName, reason, ts: Date.now() });

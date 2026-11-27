@@ -38,6 +38,7 @@ describe('End-to-end HTTP rollout + rollback flow against Flagsmith HTTP contrac
         const stateObj = {
           id: 33,
           feature: 11,
+          environment: 1,
           enabled: true,
           feature_state_value: 'control',
           multivariate_feature_state_values: [
@@ -48,7 +49,7 @@ describe('End-to-end HTTP rollout + rollback flow against Flagsmith HTTP contrac
         return;
       }
 
-      if (req.method === 'PATCH' && url.includes('/environments/env_e2e/featurestates/33/')) {
+      if ((req.method === 'PUT' || req.method === 'PATCH') && url.includes('/environments/env_e2e/featurestates/33/')) {
         let raw = '';
         req.on('data', (c) => (raw += c));
         req.on('end', () => {

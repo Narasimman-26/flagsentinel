@@ -110,8 +110,9 @@ export class GuardLoopService {
   }
 
   private async evaluateRunningRollout(rollout: RolloutRecord, nowMs: number): Promise<void> {
-    // Rollback safety watches a 60s window; promotion checks ONLY current stage data
-    const rollbackWindow = this.repo.queryCohortMetrics(rollout.feature_name, nowMs - 60_000);
+    // Rollback safety watches up to 60s, clamped to this rollout's start so prior rollouts never poison a new one
+    const rollbackSinceMs = Math.max(nowMs - 60_000, rollout.created_at);
+    const rollbackWindow = this.repo.queryCohortMetrics(rollout.feature_name, rollbackSinceMs);
     const verdict = evaluateCohortHealth(
       rollbackWindow.control,
       rollbackWindow.canary,

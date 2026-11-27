@@ -148,7 +148,7 @@ export class SentinelRepository {
       .prepare(
         `
         SELECT
-          (created_at / ?) * ? AS bucket_ts,
+          CAST(created_at / ? AS INTEGER) * ? AS bucket_ts,
           cohort,
           COUNT(*) AS total,
           COALESCE(SUM(is_error), 0) AS errors,

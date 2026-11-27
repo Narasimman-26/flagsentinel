@@ -121,14 +121,7 @@ export function TelemetryChart({ series, auditEvents }: TelemetryChartProps) {
                 strokeWidth="1.2"
               />
               <rect x={x - 2.5} y={padTop - 2.5} width="5" height="5" fill="#D97706" />
-              <text
-                x={Math.min(x + 6, width - 90)}
-                y={padTop + 10}
-                className="fill-amber-700 text-[10px]"
-                style={{ fontFamily: 'JetBrains Mono, monospace' }}
-              >
-                {ev.actor_label}
-              </text>
+              <title>{ev.actor_label}: {ev.log_text}</title>
             </g>
           );
         })}

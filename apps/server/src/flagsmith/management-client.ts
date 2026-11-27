@@ -7,6 +7,7 @@ export interface MultivariateStateValue {
 export interface FeatureStateInfo {
   id: number;
   feature: number;
+  environment?: number;
   enabled: boolean;
   feature_state_value: string | number | boolean | null;
   multivariate_feature_state_values: MultivariateStateValue[];
@@ -153,8 +154,11 @@ export class FlagsmithManagementClient {
     return this.requestJson<FeatureStateInfo>(
       `environments/${encodeURIComponent(opts.envKey)}/featurestates/${opts.featureStateId}/`,
       {
-        method: 'PATCH',
+        method: 'PUT',
         body: JSON.stringify({
+          id: live.id,
+          feature: live.feature,
+          ...(live.environment !== undefined ? { environment: live.environment } : {}),
           enabled: true,
           feature_state_value: live.feature_state_value,
           multivariate_feature_state_values: updatedMv,
@@ -169,10 +173,19 @@ export class FlagsmithManagementClient {
   ): Promise<boolean> {
     if (!webhookUrl) return false;
     try {
+      const normalizedPayload: FeatureHealthWebhookPayload = {
+        ...payload,
+        reason: {
+          text_blocks: payload.reason?.text_blocks ?? [],
+          url_blocks: payload.reason?.url_blocks ?? [
+            { title: 'FlagSentinel Control Plane', url: 'http://localhost:4000' },
+          ],
+        },
+      };
       const res = await fetch(webhookUrl, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(normalizedPayload),
         signal: AbortSignal.timeout(3000),
       });
       return res.ok;
