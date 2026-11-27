@@ -354,7 +354,14 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
       Boolean(config.FLAGSMITH_ACTOR_EMAIL) &&
       authorEmail?.toLowerCase() === config.FLAGSMITH_ACTOR_EMAIL.toLowerCase();
 
-    const actorLabel = matchesActorEmail || (!authorEmail && withinSelfWindow) ? 'FlagSentinel' : authorEmail ?? 'Flagsmith UI';
+    const actorLabel =
+      matchesActorEmail || withinSelfWindow ? 'FlagSentinel' : (authorEmail ?? 'Flagsmith UI');
+
+    // Flagsmith emits both FLAG_UPDATED and AUDIT_LOG_CREATED for each mutation;
+    // skip the redundant FLAG_UPDATED row during FlagSentinel's own mutations.
+    if (eventType === 'FLAG_UPDATED' && withinSelfWindow) {
+      return { received: true, deduplicated: true, actorLabel };
+    }
 
     const logText =
       data.log ??

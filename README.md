@@ -2,37 +2,57 @@
 
 **Guarded Canary Rollouts, Outage Immunity, and Sub-Second Real-Time Push Invalidation for Self-Hosted Open-Source Flagsmith.**
 
+![FlagSentinel Live Dashboard](docs/dashboard-live.png)
+
 Flagsmith Open Source lets teams toggle flags and split multivariate traffic, while real-time SSE flag updates require Flagsmith Enterprise (plus a separate SSE service and Redis) and automated metric-driven rollback is left to custom scripts. **FlagSentinel** sits beside self-hosted Flagsmith OSS to add:
 
 1. **Statistical Guarded Rollouts (`10% -> 25% -> 50% -> 100%`):** Automatically promotes healthy stages using current-stage sample isolation (`stage_started_at`).
 2. **1-Tick Fast-Fail & 2-Tick Z-Test Protection:** Halts catastrophic crashes immediately (`canary >= 8`, `>= 40%` error, `>= 25%` excess lift) while requiring 2 consecutive ticks for statistical Z-test regressions so random single-request noise never causes false rollbacks.
 3. **"Flag Not Guilty" Global Outage Immunity:** Compares Canary against Control error rates. When shared infrastructure fails and both cohorts spike equally, FlagSentinel suppresses rollback instead of blaming an innocent feature flag.
 4. **Sub-Second SSE Push Invalidation on OSS Flagsmith:** FlagSentinel hosts its own lightweight `/api/v1/stream` SSE endpoint and `@flagsentinel/sdk` calls `@flagsmith/nodejs`'s `updateEnvironment()` immediately on rollback or manual Flagsmith edits — delivering `<200ms` cache recovery without Enterprise or Redis.
+5. **Native Flagsmith Feature Health Reporting:** Posts `UNHEALTHY` on auto-rollback and `HEALTHY` on full promotion directly to Flagsmith's Feature Health Webhook provider.
 
 ---
 
 ## Architecture
 
-```text
-CartFlow Demo (/api/demo/checkout) + @flagsmith/nodejs + @flagsentinel/sdk
-        │                                       ▲
-        │ async telemetry (200ms timeout)       │ SSE /api/v1/stream (<200ms refresh)
-        ▼                                       │
-FlagSentinel Server (:4000, Fastify + node:sqlite WAL)
-        │                                       ▲
-        │ Management API PUT + Feature Health   │ Webhook (host.docker.internal:4000)
-        ▼                                       │
-Self-Hosted Flagsmith OSS (:8000, Docker Compose + Postgres)
+```mermaid
+sequenceDiagram
+  autonumber
+  participant App as CartFlow App (@flagsmith/nodejs + @flagsentinel/sdk)
+  participant FS as Self-Hosted Flagsmith OSS (:8000)
+  participant Sent as FlagSentinel Control Plane (:4000)
+
+  App->>Sent: Async cohort telemetry (control vs canary, 200ms fail-open)
+  Sent->>Sent: Guard Loop (1-tick Fast-Fail / 2-tick Z-test / Outage Immunity)
+  Sent->>FS: PUT /api/v1/environments/{key}/featurestates/{id}/ (0%..100%)
+  Sent->>FS: POST Feature Health Webhook (UNHEALTHY / HEALTHY)
+  Sent-->>App: SSE /api/v1/stream (flag:invalidated -> updateEnvironment() <200ms)
+  FS-->>Sent: HMAC-SHA256 Webhook on manual Flagsmith UI edits
 ```
 
 ---
 
-## Quickstart (5-Step Setup)
+## Quickstart (3 Commands for Judges & Reviewers)
 
 ### Prerequisites
 - **Docker** (Docker Desktop on Windows/Mac, or Docker Engine on Linux/WSL)
 - **Node.js `>= 22`** (tested on `v24.19.0` with built-in `node:sqlite`)
 - **pnpm** (tested on `12.18.0`)
+
+### Option A: 1-Command Automated Bootstrap (Recommended)
+```bash
+docker compose up -d
+pnpm install && pnpm setup:flagsmith
+pnpm build && pnpm --filter @flagsentinel/server start
+```
+`pnpm setup:flagsmith` waits for Flagsmith `:8000/health`, creates the demo org/project (`CartFlow`), creates the multivariate flag `smart_discount_v2`, configures the HMAC webhook + Feature Health provider, and writes `.env` automatically.
+
+Open **http://localhost:4000** and **http://localhost:8000** (demo login: `admin@flagsentinel.local` / `CanaryGuard#2026!`).
+
+---
+
+## Manual Setup (Custom Flagsmith Project)
 
 ### Step 1: Start Self-Hosted Flagsmith OSS (Docker)
 ```bash

@@ -79,13 +79,18 @@ export function App() {
       {/* Quiet Top Chrome */}
       <header className="border-b border-zinc-200 bg-white">
         <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-4 px-6 py-3">
-          <div className="flex items-center gap-3">
-            <Shield className="h-4 w-4 text-zinc-900" strokeWidth={1.6} />
-            <span className="text-sm font-semibold tracking-tight text-zinc-950">FlagSentinel</span>
-            <span className="text-zinc-300">/</span>
-            <span className="font-mono-num text-xs text-zinc-600">
-              {data?.featureName ?? 'smart_discount_v2'} ({data?.envName ?? 'Production'})
-            </span>
+          <div>
+            <div className="flex items-center gap-3">
+              <Shield className="h-4 w-4 text-zinc-900" strokeWidth={1.6} />
+              <span className="text-sm font-semibold tracking-tight text-zinc-950">FlagSentinel</span>
+              <span className="text-zinc-300">/</span>
+              <span className="font-mono-num text-xs text-zinc-600">
+                {data?.featureName ?? 'smart_discount_v2'} ({data?.envName ?? 'Production'})
+              </span>
+            </div>
+            <p className="mt-0.5 pl-7 text-xs text-zinc-500">
+              Statistical canary guard, differential outage immunity &amp; &lt;200ms SSE invalidation for Flagsmith OSS
+            </p>
           </div>
 
           <div className="flex items-center gap-5 text-xs text-zinc-600">
