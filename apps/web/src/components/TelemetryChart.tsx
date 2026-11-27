@@ -6,19 +6,19 @@ interface TelemetryChartProps {
 }
 
 export function TelemetryChart({ series, auditEvents }: TelemetryChartProps) {
-  const width = 760;
-  const height = 220;
-  const padLeft = 44;
+  const width = 780;
+  const height = 240;
+  const padLeft = 42;
   const padRight = 16;
-  const padTop = 16;
+  const padTop = 18;
   const padBottom = 28;
   const plotW = width - padLeft - padRight;
   const plotH = height - padTop - padBottom;
 
   if (series.length === 0) {
     return (
-      <div className="flex h-[220px] items-center justify-center rounded-lg border border-slate-700/70 bg-[#0F172A]/60 text-sm text-slate-400">
-        Start the CartFlow traffic simulator to stream Control vs Canary telemetry.
+      <div className="flex h-[240px] items-center justify-center rounded-md border border-zinc-200 bg-white text-sm text-zinc-500">
+        Start CartFlow traffic to record Control vs Canary error rates.
       </div>
     );
   }
@@ -26,16 +26,13 @@ export function TelemetryChart({ series, auditEvents }: TelemetryChartProps) {
   const minTs = series[0]!.bucketTs;
   const maxTs = Math.max(series[series.length - 1]!.bucketTs, minTs + 4000);
 
-  const points = series.map((b) => {
-    const controlPct = b.controlTotal > 0 ? (b.controlErrors / b.controlTotal) * 100 : 0;
-    const canaryPct = b.canaryTotal > 0 ? (b.canaryErrors / b.canaryTotal) * 100 : 0;
-    return { ts: b.bucketTs, controlPct, canaryPct };
-  });
+  const points = series.map((b) => ({
+    ts: b.bucketTs,
+    controlPct: b.controlTotal > 0 ? (b.controlErrors / b.controlTotal) * 100 : 0,
+    canaryPct: b.canaryTotal > 0 ? (b.canaryErrors / b.canaryTotal) * 100 : 0,
+  }));
 
-  const maxY = Math.max(
-    10,
-    ...points.map((p) => Math.max(p.controlPct, p.canaryPct))
-  );
+  const maxY = Math.max(10, ...points.map((p) => Math.max(p.controlPct, p.canaryPct)));
   const yCeiling = Math.min(100, Math.ceil(maxY / 10) * 10);
 
   const toX = (ts: number) => padLeft + ((ts - minTs) / (maxTs - minTs)) * plotW;
@@ -50,42 +47,40 @@ export function TelemetryChart({ series, auditEvents }: TelemetryChartProps) {
     .join(' ');
 
   const lastCanaryPct = points[points.length - 1]?.canaryPct ?? 0;
-  const canaryStroke = lastCanaryPct >= 10 ? '#EF4444' : '#22C55E';
-
+  const canaryStroke = lastCanaryPct >= 10 ? '#DC2626' : '#16A34A';
   const visibleAudits = auditEvents.filter((a) => a.received_at >= minTs && a.received_at <= maxTs + 4000);
-
   const yTicks = [0, yCeiling * 0.5, yCeiling];
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-        <div className="flex items-center gap-4">
+    <div className="space-y-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-600">
+        <div className="flex items-center gap-5">
           <span className="inline-flex items-center gap-2">
-            <span className="inline-block h-0.5 w-5 bg-slate-400" />
-            <span>Control Error % (solid)</span>
+            <span className="inline-block h-0.5 w-5 bg-zinc-900" />
+            <span>Control error %</span>
           </span>
           <span className="inline-flex items-center gap-2">
             <span
               className="inline-block h-0.5 w-5 border-t-2 border-dashed"
               style={{ borderColor: canaryStroke }}
             />
-            <span>Canary Error % (dashed)</span>
+            <span>Canary error %</span>
           </span>
           <span className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2 w-2 rotate-45 bg-amber-400" />
-            <span>Flagsmith Audit Pin</span>
+            <span className="inline-block h-2 w-2 bg-amber-600" />
+            <span>Audit event</span>
           </span>
         </div>
-        <span className="font-mono-num text-slate-400">
-          {series.length} buckets (3m window)
+        <span className="font-mono-num text-zinc-500">
+          {series.length} buckets · 3m window
         </span>
       </div>
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full overflow-visible rounded-lg border border-slate-700/70 bg-[#0F172A]/70"
+        className="w-full rounded-md border border-zinc-200 bg-white"
         role="img"
-        aria-label="Real-time Control versus Canary error percentage time-series chart"
+        aria-label="Control versus Canary error percentage over time"
       >
         {yTicks.map((val) => {
           const y = toY(val);
@@ -96,15 +91,14 @@ export function TelemetryChart({ series, auditEvents }: TelemetryChartProps) {
                 x2={width - padRight}
                 y1={y}
                 y2={y}
-                stroke="#334155"
-                strokeDasharray="2 3"
+                stroke="#F4F4F5"
                 strokeWidth="1"
               />
               <text
                 x={padLeft - 8}
                 y={y + 4}
                 textAnchor="end"
-                className="fill-slate-400 text-[10px]"
+                className="fill-zinc-500 text-[10px]"
                 style={{ fontFamily: 'JetBrains Mono, monospace' }}
               >
                 {Math.round(val)}%
@@ -122,22 +116,15 @@ export function TelemetryChart({ series, auditEvents }: TelemetryChartProps) {
                 x2={x}
                 y1={padTop}
                 y2={padTop + plotH}
-                stroke="#F59E0B"
+                stroke="#D97706"
                 strokeDasharray="3 3"
                 strokeWidth="1.2"
               />
-              <rect
-                x={x - 3}
-                y={padTop - 3}
-                width="6"
-                height="6"
-                transform={`rotate(45 ${x} ${padTop})`}
-                fill="#F59E0B"
-              />
+              <rect x={x - 2.5} y={padTop - 2.5} width="5" height="5" fill="#D97706" />
               <text
                 x={Math.min(x + 6, width - 90)}
                 y={padTop + 10}
-                className="fill-amber-300 text-[10px]"
+                className="fill-amber-700 text-[10px]"
                 style={{ fontFamily: 'JetBrains Mono, monospace' }}
               >
                 {ev.actor_label}
@@ -146,7 +133,7 @@ export function TelemetryChart({ series, auditEvents }: TelemetryChartProps) {
           );
         })}
 
-        <path d={controlPath} fill="none" stroke="#94A3B8" strokeWidth="2" />
+        <path d={controlPath} fill="none" stroke="#18181B" strokeWidth="1.8" />
         <path
           d={canaryPath}
           fill="none"
@@ -158,7 +145,7 @@ export function TelemetryChart({ series, auditEvents }: TelemetryChartProps) {
         <text
           x={padLeft}
           y={height - 8}
-          className="fill-slate-500 text-[10px]"
+          className="fill-zinc-400 text-[10px]"
           style={{ fontFamily: 'JetBrains Mono, monospace' }}
         >
           {new Date(minTs).toLocaleTimeString()}
@@ -167,7 +154,7 @@ export function TelemetryChart({ series, auditEvents }: TelemetryChartProps) {
           x={width - padRight}
           y={height - 8}
           textAnchor="end"
-          className="fill-slate-500 text-[10px]"
+          className="fill-zinc-400 text-[10px]"
           style={{ fontFamily: 'JetBrains Mono, monospace' }}
         >
           {new Date(maxTs).toLocaleTimeString()}

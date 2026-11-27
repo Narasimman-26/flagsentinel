@@ -6,21 +6,22 @@
 @import "@fontsource/jetbrains-mono/500.css";
 
 :root {
-  --color-background: #0f172a;
-  --color-card: #1b2336;
-  --color-muted: #272f42;
-  --color-border: #334155;
-  --color-foreground: #f8fafc;
-  --color-muted-foreground: #94a3b8;
-  --color-accent: #22c55e;
-  --color-destructive: #ef4444;
-  --color-warning: #f59e0b;
+  --bg-canvas: #fafaf9;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4f4f5;
+  --border-hairline: #e4e4e7;
+  --text-primary: #18181b;
+  --text-secondary: #52525b;
+  --text-muted: #71717a;
+  --accent-healthy: #16a34a;
+  --accent-danger: #dc2626;
+  --accent-warn: #d97706;
 }
 
 body {
   font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
-  background-color: var(--color-background);
-  color: var(--color-foreground);
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
 .font-mono-num {
