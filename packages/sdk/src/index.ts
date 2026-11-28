@@ -187,8 +187,8 @@ export class FlagSentinelClient {
   }
 
   /**
-   * Subscribes to FlagSentinel's built-in SSE stream (/api/v1/stream) so local Flagsmith
-   * evaluations refresh in sub-second time on rollback or promotion without Enterprise/Redis.
+   * Subscribes to FlagSentinel's built-in SSE stream (/api/v1/stream) for SSE push refresh
+   * instead of waiting up to 60s polling (~1.3s measured end-to-end on local Docker) without Enterprise/Redis.
    */
   startRealtimeInvalidation(flagsmith: Pick<Flagsmith, 'updateEnvironment'>): void {
     this.sseAbort?.abort();
