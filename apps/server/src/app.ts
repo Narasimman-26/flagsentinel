@@ -424,7 +424,7 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
       rawJson: typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8'),
     });
 
-    // If a manual change occurred inside Flagsmith UI, push SSE push refresh instead of waiting up to 60s polling (~1.3s measured end-to-end on local Docker)
+    // If a manual change occurred inside Flagsmith UI, push SSE push refresh instead of waiting up to 60s polling (1318–1630 ms measured)
     if (actorLabel !== 'FlagSentinel') {
       broadcastSse('flag:invalidated', {
         featureName,

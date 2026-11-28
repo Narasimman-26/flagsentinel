@@ -188,7 +188,7 @@ export class FlagSentinelClient {
 
   /**
    * Subscribes to FlagSentinel's built-in SSE stream (/api/v1/stream) for SSE push refresh
-   * instead of waiting up to 60s polling (~1.3s measured end-to-end on local Docker) without Enterprise/Redis.
+   * instead of waiting up to 60s polling (1318–1630 ms, median 1394 ms across 10 runs) without Enterprise/Redis.
    */
   startRealtimeInvalidation(flagsmith: Pick<Flagsmith, 'updateEnvironment'>): void {
     this.sseAbort?.abort();

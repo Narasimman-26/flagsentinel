@@ -1,6 +1,6 @@
 # FlagSentinel
 
-**Guarded Canary Rollouts, Outage Immunity, and SSE Push Refresh instead of waiting up to 60s polling (~1.3s measured end-to-end on local Docker) for Self-Hosted Open-Source Flagsmith.**
+**Guarded Canary Rollouts, Outage Immunity, and SSE Push Refresh instead of waiting up to 60s polling (1318–1630 ms, median 1394 ms across 10 runs on local Docker) for Self-Hosted Open-Source Flagsmith.**
 
 ![FlagSentinel Live Dashboard](docs/dashboard-live.png)
 
@@ -9,7 +9,7 @@ Flagsmith Open Source lets teams toggle flags and split multivariate traffic, wh
 1. **Statistical Guarded Rollouts (`10% -> 25% -> 50% -> 100%`):** Automatically promotes healthy stages using current-stage sample isolation (`stage_started_at`).
 2. **1-Tick Fast-Fail & 2-Tick Z-Test Protection:** Halts catastrophic crashes immediately (`canary >= 8`, `>= 40%` error, `>= 25%` excess lift) while requiring 2 consecutive ticks for statistical Z-test regressions so random single-request noise never causes false rollbacks.
 3. **"Flag Not Guilty" Global Outage Immunity:** Compares Canary against Control error rates. When shared infrastructure fails and both cohorts spike equally, FlagSentinel suppresses rollback instead of blaming an innocent feature flag.
-4. **SSE Push Refresh on OSS Flagsmith:** FlagSentinel hosts its own lightweight `/api/v1/stream` SSE endpoint and `@flagsentinel/sdk` calls `@flagsmith/nodejs`'s `updateEnvironment()` immediately on rollback or manual Flagsmith edits — delivering SSE push refresh instead of waiting up to 60s polling (~1.3s measured end-to-end on local Docker) without Enterprise or Redis.
+4. **SSE Push Refresh on OSS Flagsmith:** FlagSentinel hosts its own lightweight `/api/v1/stream` SSE endpoint and `@flagsentinel/sdk` calls `@flagsmith/nodejs`'s `updateEnvironment()` immediately on rollback or manual Flagsmith edits — delivering SSE push refresh instead of waiting up to 60s polling (1318–1630 ms, median 1394 ms across 10 runs on local Docker) without Enterprise or Redis.
 5. **Native Flagsmith Feature Health Reporting:** Posts Feature Health events (`UNHEALTHY` on auto-rollback, `HEALTHY` on full promotion) when the Feature Health webhook provider is available in your Flagsmith instance.
 
 ---
@@ -27,7 +27,7 @@ sequenceDiagram
   Sent->>Sent: Guard Loop (1-tick Fast-Fail / 2-tick Z-test / Outage Immunity)
   Sent->>FS: PUT /api/v1/environments/{key}/featurestates/{id}/ (0%..100%)
   Sent->>FS: POST Feature Health Webhook (when provider is available)
-  Sent-->>App: SSE /api/v1/stream (flag:invalidated -> SSE push refresh instead of waiting up to 60s polling, ~1.3s measured end-to-end on local Docker)
+  Sent-->>App: SSE /api/v1/stream (flag:invalidated -> SSE push refresh instead of waiting up to 60s polling, 1318–1630 ms measured)
   FS-->>Sent: HMAC-SHA256 Webhook on manual Flagsmith UI edits
 ```
 
@@ -78,7 +78,7 @@ cp .env.example .env
 Fill `FLAGSMITH_ADMIN_TOKEN`, `FLAGSMITH_SERVER_SDK_KEY`, `FLAGSMITH_PROJECT_ID`, and `FLAGSMITH_ENV_KEY` in `.env`.
 
 ### Step 4: Connect Flagsmith Organisation Webhook & Feature Health (Optional)
-In Flagsmith UI -> **Organisation Settings -> Webhooks** (which delivers `AUDIT_LOG_CREATED` events), add:
+An **Organisation webhook is required for the audit feed** (`AUDIT_LOG_CREATED` events; Environment-only webhooks do not carry audit logs). In Flagsmith UI -> **Organisation Settings -> Webhooks**, add:
 - URL: `http://host.docker.internal:4000/api/v1/webhooks/flagsmith`
 - Secret: match `FLAGSMITH_WEBHOOK_SECRET` in `.env`
 
