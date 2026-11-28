@@ -38,6 +38,18 @@ export interface FeatureHealthWebhookPayload {
   };
 }
 
+export class FlagsmithApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly url: string,
+    public readonly body: string,
+    method: string
+  ) {
+    super(`Flagsmith API ${method} ${url} failed (${status}): ${body}`);
+    this.name = 'FlagsmithApiError';
+  }
+}
+
 export class FlagsmithManagementClient {
   private readonly baseUrl: string;
   private readonly token: string;
@@ -75,7 +87,7 @@ export class FlagsmithManagementClient {
         }
 
         const bodyText = await res.text().catch(() => '');
-        const err = new Error(`Flagsmith API ${init.method ?? 'GET'} ${url} failed (${res.status}): ${bodyText}`);
+        const err = new FlagsmithApiError(res.status, url, bodyText, init.method ?? 'GET');
         if (res.status !== 429 && res.status >= 400 && res.status < 500) {
           throw err;
         }
@@ -86,7 +98,7 @@ export class FlagsmithManagementClient {
         throw err;
       } catch (err) {
         lastError = err;
-        if (err instanceof Error && /failed \(4\d\d\):/.test(err.message) && !/failed \(429\):/.test(err.message)) {
+        if (err instanceof FlagsmithApiError && err.status !== 429 && err.status >= 400 && err.status < 500) {
           throw err;
         }
         if (attempt < maxAttempts - 1) {

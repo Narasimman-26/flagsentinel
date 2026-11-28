@@ -9,7 +9,7 @@ import type { AppConfig } from './config.js';
 import { SentinelRepository } from './db/repository.js';
 import { openDatabase } from './db/schema.js';
 import { GuardLoopService } from './engine/guard-loop.js';
-import { FlagsmithManagementClient } from './flagsmith/management-client.js';
+import { FlagsmithApiError, FlagsmithManagementClient } from './flagsmith/management-client.js';
 import { verifyFlagsmithSignature } from './flagsmith/webhook-auth.js';
 import { CartFlowDemoService } from './demo/cartflow.js';
 
@@ -239,6 +239,22 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
           });
         }
 
+        const sendFlagsmithError = (err: unknown) => {
+          if (err instanceof FlagsmithApiError) {
+            if (err.status === 401 || err.status === 403) {
+              return reply.code(err.status).send({ error: 'Flagsmith rejected the admin token' });
+            }
+            if (err.status === 404) {
+              return reply.code(404).send({ error: 'Feature or project not found' });
+            }
+            if (err.status === 400) {
+              return reply.code(400).send({ error: err.body || 'Invalid Flagsmith request' });
+            }
+            return reply.code(err.status).send({ error: err.message });
+          }
+          return reply.code(502).send({ error: 'Flagsmith unreachable' });
+        };
+
         let feature;
         let fsState;
         try {
@@ -246,8 +262,8 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
             config.FLAGSMITH_PROJECT_ID,
             config.FLAGSMITH_FEATURE_NAME
           );
-        } catch {
-          return reply.code(502).send({ error: 'Flagsmith unreachable' });
+        } catch (err) {
+          return sendFlagsmithError(err);
         }
         if (!feature) {
           return reply.code(404).send({
@@ -270,8 +286,8 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
             config.FLAGSMITH_ENV_KEY,
             config.FLAGSMITH_FEATURE_NAME
           );
-        } catch {
-          return reply.code(502).send({ error: 'Flagsmith unreachable' });
+        } catch (err) {
+          return sendFlagsmithError(err);
         }
         if (!fsState) {
           return reply.code(404).send({ error: 'Environment feature state not found in Flagsmith' });
@@ -285,8 +301,8 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
             canaryOptionId: canaryOption.id,
             canaryPercent: initialPercent,
           });
-        } catch {
-          return reply.code(502).send({ error: 'Flagsmith unreachable' });
+        } catch (err) {
+          return sendFlagsmithError(err);
         }
 
         const rollout = repo.createRollout({

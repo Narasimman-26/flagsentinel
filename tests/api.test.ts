@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto';
+import { createServer } from 'node:http';
 import { describe, expect, it } from 'vitest';
 import { loadConfig } from '../apps/server/src/config.js';
 import { buildApp } from '../apps/server/src/app.js';
@@ -76,5 +77,70 @@ describe('FlagSentinel Fastify API', () => {
     expect(okRes.json().actorLabel).toBe('FlagSentinel');
 
     await app.close();
+  });
+
+  it('maps Flagsmith network failure to 502, 401 to 401, and missing feature to 404 on /api/v1/rollouts/start', async () => {
+    // 1. Network failure (unreachable port) -> 502
+    const netApp = await buildApp(
+      loadConfig({
+        SQLITE_PATH: ':memory:',
+        FLAGSMITH_URL: 'http://127.0.0.1:59998',
+        FLAGSMITH_API_URL: 'http://127.0.0.1:59998/api/v1/',
+        FLAGSMITH_ADMIN_TOKEN: 'test-token',
+        FLAGSMITH_SERVER_SDK_KEY: 'ser.test',
+        FLAGSMITH_PROJECT_ID: '1',
+        FLAGSMITH_ENV_KEY: 'env_local',
+        FLAGSMITH_FEATURE_NAME: 'smart_discount_v2',
+      }),
+      { disableTimers: true }
+    );
+    const netRes = await netApp.app.inject({ method: 'POST', url: '/api/v1/rollouts/start', payload: {} });
+    expect(netRes.statusCode).toBe(502);
+    expect(netRes.json().error).toBe('Flagsmith unreachable');
+    await netApp.app.close();
+
+    // 2. Upstream 401 & 404 via mock HTTP server
+    let mode: '401' | '404' = '401';
+    const mockFs = createServer((_req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Connection', 'close');
+      if (mode === '401') {
+        res.statusCode = 401;
+        res.end(JSON.stringify({ detail: 'Invalid token' }));
+      } else {
+        res.statusCode = 404;
+        res.end(JSON.stringify({ detail: 'Not found' }));
+      }
+    });
+    await new Promise<void>((resolve) => mockFs.listen(0, '127.0.0.1', resolve));
+    const port = (mockFs.address() as { port: number }).port;
+    const apiApp = await buildApp(
+      loadConfig({
+        SQLITE_PATH: ':memory:',
+        FLAGSMITH_URL: `http://127.0.0.1:${port}`,
+        FLAGSMITH_API_URL: `http://127.0.0.1:${port}/api/v1/`,
+        FLAGSMITH_ADMIN_TOKEN: 'bad-token',
+        FLAGSMITH_SERVER_SDK_KEY: 'ser.test',
+        FLAGSMITH_PROJECT_ID: '1',
+        FLAGSMITH_ENV_KEY: 'env_local',
+        FLAGSMITH_FEATURE_NAME: 'smart_discount_v2',
+      }),
+      { disableTimers: true }
+    );
+
+    try {
+      const r401 = await apiApp.app.inject({ method: 'POST', url: '/api/v1/rollouts/start', payload: {} });
+      expect(r401.statusCode).toBe(401);
+      expect(r401.json().error).toBe('Flagsmith rejected the admin token');
+
+      mode = '404';
+      const r404 = await apiApp.app.inject({ method: 'POST', url: '/api/v1/rollouts/start', payload: {} });
+      expect(r404.statusCode).toBe(404);
+      expect(r404.json().error).toBe('Feature or project not found');
+    } finally {
+      await apiApp.app.close();
+      mockFs.closeAllConnections?.();
+      mockFs.close();
+    }
   });
 });
