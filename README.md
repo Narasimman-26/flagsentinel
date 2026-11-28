@@ -77,8 +77,8 @@ cp .env.example .env
 ```
 Fill `FLAGSMITH_ADMIN_TOKEN`, `FLAGSMITH_SERVER_SDK_KEY`, `FLAGSMITH_PROJECT_ID`, and `FLAGSMITH_ENV_KEY` in `.env`.
 
-### Step 4: Connect Flagsmith Webhook & Feature Health (Optional)
-In Flagsmith UI -> Organisation Settings -> Webhooks (or Environment Webhooks), add:
+### Step 4: Connect Flagsmith Organisation Webhook & Feature Health (Optional)
+In Flagsmith UI -> **Organisation Settings -> Webhooks** (which delivers `AUDIT_LOG_CREATED` events), add:
 - URL: `http://host.docker.internal:4000/api/v1/webhooks/flagsmith`
 - Secret: match `FLAGSMITH_WEBHOOK_SECRET` in `.env`
 

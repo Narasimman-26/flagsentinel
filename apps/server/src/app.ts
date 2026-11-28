@@ -364,8 +364,16 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
     const actorLabel = isSelfMutation ? 'FlagSentinel' : (authorEmail ?? 'Flagsmith UI');
 
     // Flagsmith emits both FLAG_UPDATED and AUDIT_LOG_CREATED for each mutation;
-    // skip the redundant FLAG_UPDATED row during FlagSentinel's own mutations.
-    if (eventType === 'FLAG_UPDATED' && isSelfMutation) {
+    // skip inserting an audit row for FLAG_UPDATED (AUDIT_LOG_CREATED carries it),
+    // while still broadcasting SSE invalidation if the change came from outside FlagSentinel.
+    if (eventType === 'FLAG_UPDATED') {
+      if (!isSelfMutation) {
+        broadcastSse('flag:invalidated', {
+          featureName,
+          reason: `External Flagsmith update by ${actorLabel}`,
+          ts: Date.now(),
+        });
+      }
       return { received: true, deduplicated: true, actorLabel };
     }
 
