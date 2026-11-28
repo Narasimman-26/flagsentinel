@@ -108,7 +108,7 @@ export function TelemetryChart({ series, auditEvents }: TelemetryChartProps) {
         })}
 
         {visibleAudits.map((ev) => {
-          const x = toX(ev.received_at);
+          const x = Math.min(width - padRight, Math.max(padLeft, toX(ev.received_at)));
           return (
             <g key={ev.id}>
               <line
