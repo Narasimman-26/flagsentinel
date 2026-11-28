@@ -75,4 +75,12 @@ describe('evaluateCohortHealth', () => {
     );
     expect(verdict.kind).toBe('ROLLBACK_FAST_FAIL');
   });
+
+  it('suppresses rollback under shared 35% global outage despite binomial variance (45.8% vs 31.7%)', () => {
+    const verdict = evaluateCohortHealth(
+      { total: 240, errors: 76 },
+      { total: 48, errors: 22 }
+    );
+    expect(verdict.kind).toBe('INFRA_FAULT_SUPPRESSED');
+  });
 });
