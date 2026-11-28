@@ -110,6 +110,53 @@ export class GuardLoopService {
   }
 
   private async evaluateRunningRollout(rollout: RolloutRecord, nowMs: number): Promise<void> {
+    // At 100% split, Control receives 0% of new traffic; validate Canary health directly before marking PROMOTED
+    if (rollout.current_percent >= 100) {
+      const stageWindow = this.repo.queryCohortMetrics(rollout.feature_name, rollout.stage_started_at);
+      const canaryTotal = stageWindow.canary.total;
+      const canaryRate = canaryTotal > 0 ? stageWindow.canary.errors / canaryTotal : 0;
+
+      if (canaryTotal >= this.thresholds.fastFailMinSamples && canaryRate >= this.thresholds.fastFailErrorRate) {
+        await this.executeRollback(
+          rollout,
+          'FAST_FAIL',
+          `100% stage failure: canary ${(canaryRate * 100).toFixed(1)}% (${stageWindow.canary.errors}/${canaryTotal} errors)`
+        );
+        return;
+      }
+
+      const stageElapsedMs = nowMs - rollout.stage_started_at;
+      if (
+        canaryTotal >= this.thresholds.minSampleSize &&
+        stageElapsedMs >= rollout.hold_seconds * 1000 &&
+        canaryRate < this.thresholds.globalOutageMinRate
+      ) {
+        this.repo.atomicTransition(rollout.id, ['RUNNING'], {
+          status: 'PROMOTED',
+          last_verdict: 'PROMOTED_100',
+        });
+        if (this.featureHealthWebhookUrl) {
+          void this.flagsmith.sendFeatureHealthEvent(this.featureHealthWebhookUrl, {
+            environment: this.envName,
+            feature: rollout.feature_name,
+            status: 'healthy',
+            reason: {
+              text_blocks: [{ title: 'Guarded Rollout Completed', text: 'All stages promoted safely to 100%.' }],
+            },
+          });
+        }
+        this.listeners.onUpdate?.();
+        return;
+      }
+
+      this.repo.atomicTransition(rollout.id, ['RUNNING'], {
+        consecutive_breach_ticks: 0,
+        last_verdict: canaryTotal >= this.thresholds.minSampleSize ? 'HEALTHY' : 'WAIT_SAMPLES',
+      });
+      this.listeners.onUpdate?.();
+      return;
+    }
+
     // Rollback safety watches up to 60s, clamped to this rollout's start so prior rollouts never poison a new one
     const rollbackSinceMs = Math.max(nowMs - 60_000, rollout.created_at);
     const rollbackWindow = this.repo.queryCohortMetrics(rollout.feature_name, rollbackSinceMs);

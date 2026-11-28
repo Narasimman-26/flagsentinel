@@ -238,4 +238,41 @@ describe('GuardLoopService', () => {
     expect(updated.last_verdict).toBe('INFRA_FAULT_SUPPRESSED');
     expect(repo.listIncidents()).toHaveLength(0);
   });
+
+  it('transitions from 100% stage to PROMOTED even with zero control samples', async () => {
+    const db = openDatabase(':memory:');
+    const repo = new SentinelRepository(db);
+    const flagsmith = createFakeFlagsmith();
+
+    const rollout = repo.createRollout({
+      envKey: 'env_1',
+      featureName: 'smart_discount_v2',
+      featureId: 1,
+      featureStateId: 10,
+      canaryOptionId: 2,
+      stages: [100],
+      holdSeconds: 15,
+    });
+
+    const stageStart = rollout.stage_started_at;
+    repo.insertTelemetryBatch(
+      Array.from({ length: 25 }, (_, i) => ({
+        envKey: 'env_1',
+        featureName: 'smart_discount_v2',
+        cohort: 'canary' as const,
+        identityId: `k_${i}`,
+        statusCode: 200,
+        isError: false,
+        latencyMs: 20,
+        createdAt: stageStart + 1000,
+      }))
+    );
+
+    const loop = new GuardLoopService({ repo, flagsmith });
+    await loop.tickOnce(stageStart + 16_000);
+
+    const promoted = repo.getRolloutById(rollout.id)!;
+    expect(promoted.status).toBe('PROMOTED');
+    expect(promoted.last_verdict).toBe('PROMOTED_100');
+  });
 });
