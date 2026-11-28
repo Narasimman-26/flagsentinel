@@ -201,7 +201,8 @@ async function main() {
   });
   let fhWebhookUrl = asList(fhRes.data).find((p) => p.webhook_url)?.webhook_url || '';
   if (!fhWebhookUrl) {
-    for (const providerName of ['Sample', 'Webhook']) {
+    const PROVIDER_NAMES = ['Webhook', 'Sample'];
+    for (const providerName of PROVIDER_NAMES) {
       const createdFh = await req(`projects/${project.id}/feature-health/providers/`, {
         method: 'POST',
         token: masterKey,
