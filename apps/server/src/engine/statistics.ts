@@ -23,10 +23,10 @@ export const DEFAULT_GUARD_THRESHOLDS: GuardThresholds = {
   fastFailMinDiff: 0.25,
   fastFailMinZ: 3.5,
   globalOutageMinRate: 0.15,
-  globalOutageMaxDiff: 0.2,
+  globalOutageMaxDiff: 0.08,
   zTestMinErrors: 3,
   zTestMinDiff: 0.02,
-  zCritical: 2.3263, // one-sided alpha = 0.01
+  zCritical: 3.1, // tuned via 5000-trial Monte Carlo (<1% false rollback under 35% shared outage)
 };
 
 export type GuardVerdictKind =
@@ -100,7 +100,7 @@ export function evaluateCohortHealth(
   if (
     controlRate >= thresholds.globalOutageMinRate &&
     canaryRate >= thresholds.globalOutageMinRate &&
-    (Math.abs(diffRate) < thresholds.globalOutageMaxDiff || zScore < thresholds.fastFailMinZ)
+    Math.abs(diffRate) < thresholds.globalOutageMaxDiff
   ) {
     return {
       kind: 'INFRA_FAULT_SUPPRESSED',
