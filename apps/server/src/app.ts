@@ -53,6 +53,11 @@ export interface ServerContext {
 }
 
 export async function buildApp(config: AppConfig, opts?: { disableTimers?: boolean }): Promise<ServerContext> {
+  if (!config.FLAGSMITH_WEBHOOK_SECRET) {
+    console.warn(
+      '[FlagSentinel] FLAGSMITH_WEBHOOK_SECRET is empty; incoming Flagsmith webhook signatures are NOT verified.'
+    );
+  }
   const db = openDatabase(config.SQLITE_PATH);
   const repo = new SentinelRepository(db);
   const flagsmithClient = new FlagsmithManagementClient({
@@ -353,13 +358,14 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
     const matchesActorEmail =
       Boolean(config.FLAGSMITH_ACTOR_EMAIL) &&
       authorEmail?.toLowerCase() === config.FLAGSMITH_ACTOR_EMAIL.toLowerCase();
+    const isMasterKeyActor = (authorEmail ?? '').toLowerCase().startsWith('flagsentinel-key');
+    const isSelfMutation = matchesActorEmail || withinSelfWindow || isMasterKeyActor;
 
-    const actorLabel =
-      matchesActorEmail || withinSelfWindow ? 'FlagSentinel' : (authorEmail ?? 'Flagsmith UI');
+    const actorLabel = isSelfMutation ? 'FlagSentinel' : (authorEmail ?? 'Flagsmith UI');
 
     // Flagsmith emits both FLAG_UPDATED and AUDIT_LOG_CREATED for each mutation;
     // skip the redundant FLAG_UPDATED row during FlagSentinel's own mutations.
-    if (eventType === 'FLAG_UPDATED' && withinSelfWindow) {
+    if (eventType === 'FLAG_UPDATED' && isSelfMutation) {
       return { received: true, deduplicated: true, actorLabel };
     }
 
@@ -380,7 +386,7 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
       rawJson: typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8'),
     });
 
-    // If a manual change occurred inside Flagsmith UI, push SSE invalidation so SDK refreshes <200ms
+    // If a manual change occurred inside Flagsmith UI, push SSE invalidation so SDK refreshes in sub-second time
     if (actorLabel !== 'FlagSentinel') {
       broadcastSse('flag:invalidated', {
         featureName,

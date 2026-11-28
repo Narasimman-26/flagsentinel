@@ -75,13 +75,20 @@ export class FlagsmithManagementClient {
         }
 
         const bodyText = await res.text().catch(() => '');
+        const err = new Error(`Flagsmith API ${init.method ?? 'GET'} ${url} failed (${res.status}): ${bodyText}`);
+        if (res.status !== 429 && res.status >= 400 && res.status < 500) {
+          throw err;
+        }
         if ((res.status === 429 || res.status >= 500) && attempt < maxAttempts - 1) {
           await new Promise((r) => setTimeout(r, 250 * 2 ** attempt));
           continue;
         }
-        throw new Error(`Flagsmith API ${init.method ?? 'GET'} ${url} failed (${res.status}): ${bodyText}`);
+        throw err;
       } catch (err) {
         lastError = err;
+        if (err instanceof Error && /failed \(4\d\d\):/.test(err.message) && !/failed \(429\):/.test(err.message)) {
+          throw err;
+        }
         if (attempt < maxAttempts - 1) {
           await new Promise((r) => setTimeout(r, 250 * 2 ** attempt));
           continue;

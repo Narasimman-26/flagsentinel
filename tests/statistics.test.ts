@@ -51,4 +51,28 @@ describe('evaluateCohortHealth', () => {
     expect(verdict.kind).toBe('HEALTHY');
     expect(Number.isFinite(verdict.zScore)).toBe(true);
   });
+
+  it('does NOT trigger fast-fail on small canary sample during global outage (~35% both)', () => {
+    const verdict = evaluateCohortHealth(
+      { total: 160, errors: 56 },
+      { total: 8, errors: 5 }
+    );
+    expect(verdict.kind).not.toBe('ROLLBACK_FAST_FAIL');
+  });
+
+  it('still triggers fast-fail for canary 8/10 vs control 0/180', () => {
+    const verdict = evaluateCohortHealth(
+      { total: 180, errors: 0 },
+      { total: 10, errors: 8 }
+    );
+    expect(verdict.kind).toBe('ROLLBACK_FAST_FAIL');
+  });
+
+  it('still triggers fast-fail for canary 5/8 vs control 0/160', () => {
+    const verdict = evaluateCohortHealth(
+      { total: 160, errors: 0 },
+      { total: 8, errors: 5 }
+    );
+    expect(verdict.kind).toBe('ROLLBACK_FAST_FAIL');
+  });
 });

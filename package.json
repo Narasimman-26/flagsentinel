@@ -8,9 +8,13 @@
     "dev:server": "pnpm --filter @flagsentinel/server dev",
     "dev:web": "pnpm --filter @flagsentinel/web dev",
     "build": "pnpm -r build",
+    "pretest": "pnpm --filter @flagsentinel/sdk build",
     "test": "vitest run",
     "typecheck": "pnpm --filter @flagsentinel/sdk build && pnpm -r typecheck",
     "setup:flagsmith": "node scripts/setup-flagsmith.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

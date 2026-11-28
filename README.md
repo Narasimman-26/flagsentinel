@@ -9,8 +9,8 @@ Flagsmith Open Source lets teams toggle flags and split multivariate traffic, wh
 1. **Statistical Guarded Rollouts (`10% -> 25% -> 50% -> 100%`):** Automatically promotes healthy stages using current-stage sample isolation (`stage_started_at`).
 2. **1-Tick Fast-Fail & 2-Tick Z-Test Protection:** Halts catastrophic crashes immediately (`canary >= 8`, `>= 40%` error, `>= 25%` excess lift) while requiring 2 consecutive ticks for statistical Z-test regressions so random single-request noise never causes false rollbacks.
 3. **"Flag Not Guilty" Global Outage Immunity:** Compares Canary against Control error rates. When shared infrastructure fails and both cohorts spike equally, FlagSentinel suppresses rollback instead of blaming an innocent feature flag.
-4. **Sub-Second SSE Push Invalidation on OSS Flagsmith:** FlagSentinel hosts its own lightweight `/api/v1/stream` SSE endpoint and `@flagsentinel/sdk` calls `@flagsmith/nodejs`'s `updateEnvironment()` immediately on rollback or manual Flagsmith edits — delivering `<200ms` cache recovery without Enterprise or Redis.
-5. **Native Flagsmith Feature Health Reporting:** Posts `UNHEALTHY` on auto-rollback and `HEALTHY` on full promotion directly to Flagsmith's Feature Health Webhook provider.
+4. **Sub-Second SSE Push Invalidation on OSS Flagsmith:** FlagSentinel hosts its own lightweight `/api/v1/stream` SSE endpoint and `@flagsentinel/sdk` calls `@flagsmith/nodejs`'s `updateEnvironment()` immediately on rollback or manual Flagsmith edits — delivering sub-second cache recovery without Enterprise or Redis.
+5. **Native Flagsmith Feature Health Reporting:** Posts Feature Health events (`UNHEALTHY` on auto-rollback, `HEALTHY` on full promotion) when the Feature Health webhook provider is available in your Flagsmith instance.
 
 ---
 
@@ -23,11 +23,11 @@ sequenceDiagram
   participant FS as Self-Hosted Flagsmith OSS (:8000)
   participant Sent as FlagSentinel Control Plane (:4000)
 
-  App->>Sent: Async cohort telemetry (control vs canary, 200ms fail-open)
+  App->>Sent: Async cohort telemetry (control vs canary, 200ms timeout fail-open)
   Sent->>Sent: Guard Loop (1-tick Fast-Fail / 2-tick Z-test / Outage Immunity)
   Sent->>FS: PUT /api/v1/environments/{key}/featurestates/{id}/ (0%..100%)
-  Sent->>FS: POST Feature Health Webhook (UNHEALTHY / HEALTHY)
-  Sent-->>App: SSE /api/v1/stream (flag:invalidated -> updateEnvironment() <200ms)
+  Sent->>FS: POST Feature Health Webhook (when provider is available)
+  Sent-->>App: SSE /api/v1/stream (flag:invalidated -> sub-second updateEnvironment())
   FS-->>Sent: HMAC-SHA256 Webhook on manual Flagsmith UI edits
 ```
 
@@ -37,7 +37,7 @@ sequenceDiagram
 
 ### Prerequisites
 - **Docker** (Docker Desktop on Windows/Mac, or Docker Engine on Linux/WSL)
-- **Node.js `>= 22`** (tested on `v24.19.0` with built-in `node:sqlite`)
+- **Node.js `>= 22.13`** (tested on `v24.19.0` with built-in `node:sqlite` without flags)
 - **pnpm** (tested on `12.18.0`)
 
 ### Option A: 1-Command Automated Bootstrap (Recommended)
@@ -82,7 +82,7 @@ In Flagsmith UI -> Organisation Settings -> Webhooks (or Environment Webhooks), 
 - URL: `http://host.docker.internal:4000/api/v1/webhooks/flagsmith`
 - Secret: match `FLAGSMITH_WEBHOOK_SECRET` in `.env`
 
-In Flagsmith UI -> Project Settings -> Feature Health -> create a **Webhook** provider and copy its generated `webhook_url` into `FLAGSMITH_FEATURE_HEALTH_WEBHOOK_URL` in `.env`. FlagSentinel automatically posts `UNHEALTHY` on auto-rollback and `HEALTHY` on 100% promotion.
+In Flagsmith UI -> Project Settings -> Feature Health -> create a **Sample / Webhook (custom)** provider and copy its generated `webhook_url` into `FLAGSMITH_FEATURE_HEALTH_WEBHOOK_URL` in `.env`. FlagSentinel posts `UNHEALTHY` on auto-rollback and `HEALTHY` on 100% promotion when the Feature Health webhook provider is available in your Flagsmith instance.
 
 You can verify your Flagsmith connection anytime before starting the server:
 ```bash
@@ -136,3 +136,5 @@ pnpm test       # Vitest unit, statistical, HMAC, guard-loop & SDK resilience su
 pnpm typecheck  # Strict TypeScript check across SDK, server, and web
 pnpm build      # Production build (SDK + server + Vite Tailwind CSS bundle)
 ```
+
+> **Security note:** FlagSentinel is configured as a local hackathon demo (`HOST=127.0.0.1` by default); mutating control-plane endpoints (`/api/v1/rollouts/*`, `/api/demo/*`) are unauthenticated. Do not expose port `4000` directly to untrusted networks without adding authentication middleware.

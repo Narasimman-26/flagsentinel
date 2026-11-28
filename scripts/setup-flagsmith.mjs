@@ -58,7 +58,7 @@ async function main() {
   if (existsSync(ENV_PATH)) {
     const existing = readFileSync(ENV_PATH, 'utf8');
     if (/^FLAGSMITH_ADMIN_TOKEN=\S+/m.test(existing) && /^FLAGSMITH_ENV_KEY=\S+/m.test(existing)) {
-      console.log('.env is already configured. Running verification check...');
+      console.log('.env is already configured. Skipping bootstrap. Run `node scripts/verify-flagsmith.mjs` to verify.');
       return;
     }
   }
@@ -199,15 +199,25 @@ async function main() {
     token: masterKey,
     scheme: 'Api-Key',
   });
-  let fhWebhookUrl = asList(fhRes.data).find((p) => p.name === 'Webhook')?.webhook_url || '';
+  let fhWebhookUrl = asList(fhRes.data).find((p) => p.webhook_url)?.webhook_url || '';
   if (!fhWebhookUrl) {
-    const createdFh = await req(`projects/${project.id}/feature-health/providers/`, {
-      method: 'POST',
-      token: masterKey,
-      scheme: 'Api-Key',
-      body: { name: 'Webhook' },
-    });
-    fhWebhookUrl = createdFh.data?.webhook_url || '';
+    for (const providerName of ['Sample', 'Webhook']) {
+      const createdFh = await req(`projects/${project.id}/feature-health/providers/`, {
+        method: 'POST',
+        token: masterKey,
+        scheme: 'Api-Key',
+        body: { name: providerName },
+      });
+      if (createdFh.ok && createdFh.data?.webhook_url) {
+        fhWebhookUrl = createdFh.data.webhook_url;
+        break;
+      }
+    }
+  }
+  if (!fhWebhookUrl) {
+    console.warn(
+      'Feature Health webhook provider is unavailable on this Flagsmith instance; FlagSentinel will use the incident feed + audit log only.'
+    );
   }
 
   const envContents = [

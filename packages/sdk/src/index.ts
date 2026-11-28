@@ -188,7 +188,7 @@ export class FlagSentinelClient {
 
   /**
    * Subscribes to FlagSentinel's built-in SSE stream (/api/v1/stream) so local Flagsmith
-   * evaluations refresh in <200ms on rollback or promotion without Enterprise/Redis.
+   * evaluations refresh in sub-second time on rollback or promotion without Enterprise/Redis.
    */
   startRealtimeInvalidation(flagsmith: Pick<Flagsmith, 'updateEnvironment'>): void {
     this.sseAbort?.abort();
@@ -205,6 +205,11 @@ export class FlagSentinelClient {
           });
           if (!res.ok || !res.body) throw new Error(`SSE HTTP ${res.status}`);
           backoffMs = 500;
+          try {
+            await flagsmith.updateEnvironment();
+          } catch {
+            // Never crash host app on initial/reconnect cache refresh error
+          }
 
           const reader = res.body.getReader();
           const decoder = new TextDecoder();

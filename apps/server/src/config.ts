@@ -10,6 +10,7 @@ if (existsSync(rootEnv)) loadDotenv({ path: rootEnv });
 else if (existsSync(localEnv)) loadDotenv({ path: localEnv });
 
 const envSchema = z.object({
+  HOST: z.string().default('127.0.0.1'),
   PORT: z.coerce.number().int().positive().default(4000),
   SQLITE_PATH: z.string().default('./flagsentinel.db'),
   FLAGSMITH_URL: z.string().url().default('http://localhost:8000'),

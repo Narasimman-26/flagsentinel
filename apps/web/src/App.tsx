@@ -89,7 +89,7 @@ export function App() {
               </span>
             </div>
             <p className="mt-0.5 pl-7 text-xs text-zinc-500">
-              Statistical canary guard, differential outage immunity &amp; &lt;200ms SSE invalidation for Flagsmith OSS
+              Statistical canary guard, differential outage immunity &amp; sub-second SSE invalidation for Flagsmith OSS
             </p>
           </div>
 

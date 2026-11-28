@@ -4,8 +4,8 @@ import { buildApp } from './app.js';
 const config = loadConfig();
 const ctx = await buildApp(config);
 
-await ctx.app.listen({ port: config.PORT, host: '0.0.0.0' });
-console.log(`FlagSentinel listening on http://localhost:${config.PORT}`);
+await ctx.app.listen({ port: config.PORT, host: config.HOST });
+console.log(`FlagSentinel listening on http://${config.HOST}:${config.PORT}`);
 
 const shutdown = async () => {
   ctx.guardLoop.stop();

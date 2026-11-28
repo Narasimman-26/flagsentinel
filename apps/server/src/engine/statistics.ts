@@ -8,6 +8,7 @@ export interface GuardThresholds {
   fastFailMinSamples: number;
   fastFailErrorRate: number;
   fastFailMinDiff: number;
+  fastFailMinZ: number;
   globalOutageMinRate: number;
   globalOutageMaxDiff: number;
   zTestMinErrors: number;
@@ -20,6 +21,7 @@ export const DEFAULT_GUARD_THRESHOLDS: GuardThresholds = {
   fastFailMinSamples: 8,
   fastFailErrorRate: 0.4,
   fastFailMinDiff: 0.25,
+  fastFailMinZ: 3.5,
   globalOutageMinRate: 0.15,
   globalOutageMaxDiff: 0.08,
   zTestMinErrors: 3,
@@ -71,7 +73,8 @@ export function evaluateCohortHealth(
   if (
     canary.total >= thresholds.fastFailMinSamples &&
     canaryRate >= thresholds.fastFailErrorRate &&
-    diffRate >= thresholds.fastFailMinDiff
+    diffRate >= thresholds.fastFailMinDiff &&
+    zScore >= thresholds.fastFailMinZ
   ) {
     return {
       kind: 'ROLLBACK_FAST_FAIL',

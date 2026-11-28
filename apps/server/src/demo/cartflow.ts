@@ -114,7 +114,7 @@ export class CartFlowDemoService {
     this.loopTimer = setInterval(() => {
       const id = SHOPPER_POOL[this.shopperCursor % SHOPPER_POOL.length]!;
       this.shopperCursor += 1;
-      void this.executeCheckout(id);
+      this.executeCheckout(id).catch(() => {});
     }, intervalMs);
     this.loopTimer.unref();
   }
