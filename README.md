@@ -138,3 +138,72 @@ pnpm build      # Production build (SDK + server + Vite Tailwind CSS bundle)
 ```
 
 > **Security note:** FlagSentinel is configured as a local hackathon demo (`HOST=127.0.0.1` by default); mutating control-plane endpoints (`/api/v1/rollouts/*`, `/api/demo/*`) are unauthenticated. Do not expose port `4000` directly to untrusted networks without adding authentication middleware.
+
+---
+
+## Screenshots
+
+### Healthy Rollout → PROMOTED
+![Healthy Rollout PROMOTED](docs/qa/healthy-promoted.png)
+
+### Canary Bug → Auto-Rollback with Incident
+![Rollback Incident](docs/qa/rollback-incident.png)
+
+### Global Outage → Flag Not Guilty
+![Flag Not Guilty](docs/qa/flag-not-guilty.png)
+
+### Feature Health Badge (Flagsmith UI)
+![Feature Health Unhealthy](docs/qa/feature-health.png)
+
+---
+
+## Demo in 3 Minutes
+
+> **Exact click order — follow step by step, including the 20-second wait.**
+
+### Setup (once)
+```bash
+docker compose up -d
+pnpm install && pnpm setup:flagsmith
+pnpm build && pnpm --filter @flagsentinel/server start
+```
+Open **http://localhost:4000**.
+
+### Demo A — Healthy Rollout (65 seconds)
+1. Click **Start Traffic** → verify "20 req/s" appears in the header.
+2. Click **Start Guarded Rollout** → stage shows `10%`.
+3. Watch stages auto-advance: `10% → 25% → 50% → 100%` (each holds ~15 s).
+4. Status banner turns **PROMOTED** — zero incidents, Feature Health shows `HEALTHY`.
+
+### Demo B — Canary Bug Auto-Rollback (20 seconds)
+1. Click **Clear Cooldown** → status returns to idle.
+2. Click **Start Guarded Rollout** → stage shows `10%`.
+3. After ~5 s, check **Inject Canary Bug**.
+4. Watch canary errors spike → FlagSentinel rolls back Flagsmith to `0%` within ~10 s.
+5. An incident row appears. Open **http://localhost:8000**, navigate to your Production environment → multivariate option shows `0%`.
+
+### Demo C — Global Outage "Flag Not Guilty" (20-second wait is mandatory)
+1. Click **Clear Cooldown** → idle.
+2. Click **Start Guarded Rollout** → stage shows `10%`.
+3. Check **Simulate Global DB Outage** (both cohorts now error at ~35%).
+4. **Wait 20 seconds** (the guard loop needs 2 ticks of statistical evidence).
+5. Uncheck **Simulate Global DB Outage**.
+6. Status stays **RUNNING** — verdict label reads **"Shared Infrastructure Outage — Flag Not Guilty"**. No rollback.
+
+---
+
+## Known Limitations
+
+| Limitation | Detail |
+|---|---|
+| **Unauthenticated local endpoints** | `/api/v1/rollouts/*` and `/api/demo/*` have no auth. Bind only to `127.0.0.1` (default). |
+| **Feature Health is a Flagsmith Beta feature** | The Feature Health UI and webhook provider may not be present in all self-hosted Flagsmith versions. FlagSentinel falls back to the incident feed and audit log when unavailable. |
+| **Single multivariate flag** | Designed for one multivariate flag (`smart_discount_v2`) with two options (control / canary). Boolean flags and multi-flag rollouts are not supported. |
+| **Port 8000 must be free** | Flagsmith's Docker service binds `0.0.0.0:8000`. The setup script will fail if another process occupies that port. |
+| **SQLite single-process** | FlagSentinel uses `node:sqlite` (Node.js built-in). Horizontal scaling requires swapping to a shared database. |
+
+---
+
+## License
+
+[MIT](LICENSE) © 2026 Narasimman P
