@@ -10,6 +10,7 @@ describe('End-to-end HTTP rollout + rollback flow against Flagsmith HTTP contrac
     const fakeFlagsmithServer = createServer((req, res) => {
       const url = req.url ?? '';
       res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Connection', 'close');
 
       if (url.startsWith('/health')) {
         res.end(JSON.stringify({ ok: true }));
@@ -150,6 +151,7 @@ describe('End-to-end HTTP rollout + rollback flow against Flagsmith HTTP contrac
 
       await app.close();
     } finally {
+      fakeFlagsmithServer.closeAllConnections?.();
       fakeFlagsmithServer.close();
     }
   });
