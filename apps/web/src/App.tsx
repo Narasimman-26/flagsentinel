@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ExternalLink,
@@ -21,15 +21,22 @@ export function App() {
   const [data, setData] = useState<SentinelStatusResponse | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
 
   const fetchStatus = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     try {
       const res = await fetch('/api/v1/status');
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as SentinelStatusResponse;
-      setData(json);
+      if (seq === requestSeqRef.current) {
+        setData(json);
+        setErrorMsg(null);
+      }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to reach FlagSentinel API');
+      if (seq === requestSeqRef.current) {
+        setErrorMsg(err instanceof Error ? err.message : 'Unable to reach FlagSentinel API');
+      }
     }
   }, []);
 
