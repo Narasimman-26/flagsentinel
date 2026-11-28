@@ -275,4 +275,42 @@ describe('GuardLoopService', () => {
     expect(promoted.status).toBe('PROMOTED');
     expect(promoted.last_verdict).toBe('PROMOTED_100');
   });
+
+  it('rolls back 100% stage when canary has 60% errors instead of promoting', async () => {
+    const db = openDatabase(':memory:');
+    const repo = new SentinelRepository(db);
+    const flagsmith = createFakeFlagsmith();
+
+    const rollout = repo.createRollout({
+      envKey: 'env_1',
+      featureName: 'smart_discount_v2',
+      featureId: 1,
+      featureStateId: 10,
+      canaryOptionId: 2,
+      stages: [100],
+      holdSeconds: 15,
+    });
+
+    const stageStart = rollout.stage_started_at;
+    repo.insertTelemetryBatch(
+      Array.from({ length: 25 }, (_, i) => ({
+        envKey: 'env_1',
+        featureName: 'smart_discount_v2',
+        cohort: 'canary' as const,
+        identityId: `k_${i}`,
+        statusCode: i < 15 ? 500 : 200, // 15/25 = 60% errors
+        isError: i < 15,
+        latencyMs: 120,
+        createdAt: stageStart + 1000,
+      }))
+    );
+
+    const loop = new GuardLoopService({ repo, flagsmith });
+    await loop.tickOnce(stageStart + 16_000);
+
+    const updated = repo.getRolloutById(rollout.id)!;
+    expect(updated.status).toBe('ROLLED_BACK_COOLDOWN');
+    expect(updated.current_percent).toBe(0);
+    expect(repo.listIncidents()).toHaveLength(1);
+  });
 });
