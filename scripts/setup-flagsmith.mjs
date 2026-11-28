@@ -130,9 +130,18 @@ async function main() {
 
   // 5. Ensure Production Environment + Server SDK Key
   const envsRes = await req(`environments/?project=${project.id}`, { token: masterKey, scheme: 'Api-Key' });
-  const env =
+  let env =
     asList(envsRes.data).find((e) => e.name.toLowerCase() === 'production') ?? asList(envsRes.data)[0];
-  if (!env) throw new Error('No environment found in Flagsmith project');
+  if (!env) {
+    const createdEnv = await req('environments/', {
+      method: 'POST',
+      token: masterKey,
+      scheme: 'Api-Key',
+      body: { name: 'Production', project: project.id },
+    });
+    if (!createdEnv.ok) throw new Error(`Failed creating Production environment: ${JSON.stringify(createdEnv.data)}`);
+    env = createdEnv.data;
+  }
 
   const sdkKeysRes = await req(`environments/${env.api_key}/api-keys/`, {
     token: masterKey,
