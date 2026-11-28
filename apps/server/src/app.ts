@@ -239,10 +239,16 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
           });
         }
 
-        const feature = await flagsmithClient.getProjectFeature(
-          config.FLAGSMITH_PROJECT_ID,
-          config.FLAGSMITH_FEATURE_NAME
-        );
+        let feature;
+        let fsState;
+        try {
+          feature = await flagsmithClient.getProjectFeature(
+            config.FLAGSMITH_PROJECT_ID,
+            config.FLAGSMITH_FEATURE_NAME
+          );
+        } catch {
+          return reply.code(502).send({ error: 'Flagsmith unreachable' });
+        }
         if (!feature) {
           return reply.code(404).send({
             error: `Feature "${config.FLAGSMITH_FEATURE_NAME}" not found in Flagsmith project ${config.FLAGSMITH_PROJECT_ID}`,
@@ -259,21 +265,29 @@ export async function buildApp(config: AppConfig, opts?: { disableTimers?: boole
           });
         }
 
-        const fsState = await flagsmithClient.getEnvironmentFeatureState(
-          config.FLAGSMITH_ENV_KEY,
-          config.FLAGSMITH_FEATURE_NAME
-        );
+        try {
+          fsState = await flagsmithClient.getEnvironmentFeatureState(
+            config.FLAGSMITH_ENV_KEY,
+            config.FLAGSMITH_FEATURE_NAME
+          );
+        } catch {
+          return reply.code(502).send({ error: 'Flagsmith unreachable' });
+        }
         if (!fsState) {
           return reply.code(404).send({ error: 'Environment feature state not found in Flagsmith' });
         }
 
         const initialPercent = parsed.data.stages[0]!;
-        await flagsmithClient.setCanaryPercentage({
-          envKey: config.FLAGSMITH_ENV_KEY,
-          featureStateId: fsState.id,
-          canaryOptionId: canaryOption.id,
-          canaryPercent: initialPercent,
-        });
+        try {
+          await flagsmithClient.setCanaryPercentage({
+            envKey: config.FLAGSMITH_ENV_KEY,
+            featureStateId: fsState.id,
+            canaryOptionId: canaryOption.id,
+            canaryPercent: initialPercent,
+          });
+        } catch {
+          return reply.code(502).send({ error: 'Flagsmith unreachable' });
+        }
 
         const rollout = repo.createRollout({
           envKey: config.FLAGSMITH_ENV_KEY,
