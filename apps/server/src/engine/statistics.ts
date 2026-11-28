@@ -26,7 +26,7 @@ export const DEFAULT_GUARD_THRESHOLDS: GuardThresholds = {
   globalOutageMaxDiff: 0.08,
   zTestMinErrors: 3,
   zTestMinDiff: 0.02,
-  zCritical: 3.1, // tuned via 5000-trial Monte Carlo (<1% false rollback under 35% shared outage)
+  zCritical: 3.3, // tuned via 5000-trial Monte Carlo (<0.2% false rollback under 35% shared outage)
 };
 
 export type GuardVerdictKind =
